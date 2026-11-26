@@ -22,14 +22,14 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
   - s01f01: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 8.7 (tốt nhất có thể 8.7)
   - s04f15: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 3.0 (tốt nhất có thể 3.0)
   - s05f26: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 2.3 (tốt nhất có thể 2.3)
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: Cấu hình rất ổn định. Trên cả 3 lượt leave-one-out, khi chọn cấu hình tốt nhất từ 2 frame thì trên frame kiểm tra còn lại nó luôn đạt điểm tối ưu tuyệt đối (trùng khớp với kết quả oracle tốt nhất có thể). Do đó cấu hình này tổng quát hóa rất tốt trên tập A và tôi tự tin chọn nó.
+- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: Cấu hình thể hiện sự nhất quán trên 3 frame của tập A. Trên cả 3 lượt leave-one-out, cấu hình tốt nhất chọn từ 2 frame đều cho kết quả trùng với oracle của frame còn lại (lần lượt 8.7, 3.0, 2.3). Dù tập tune chỉ có 3 frame nên chưa thể khẳng định tính khái quát hóa cho toàn bộ dữ liệu, nhưng đây là cấu hình phù hợp nhất trong số các tổ hợp đã thử nghiệm.
 
 ## 3. Trước/sau (bước 8)
 
 ![so sánh](../../d14_228/compare/s05f26.jpg)
 
 - `scripts/pp_compare.py` báo giảm 20% công sửa trên tập A (từ 17.6 xuống 14.0).
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: Dự đoán ở mục 1 là hoàn toàn chính xác. Việc tăng `score_thr` từ 0.1 lên 0.3 kết hợp với `min_points = 10` đã loại bỏ được 12 hộp thừa (số hộp cần xóa giảm từ 27 xuống 15, tiết kiệm 12 × 0.3 = 3.6 điểm). Đồng thời, việc lọc chặt hơn không hề làm mất thêm vật thể thật nào (số hộp thêm vẫn giữ nguyên ở mức 7, số hộp sửa giữ nguyên ở mức 5), giúp tổng chi phí sửa chữa giảm trọn vẹn 20%.
+- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: Dự đoán ở mục 1 đúng về xu hướng: việc tăng `score_thr` lên 0.3 kết hợp cùng `min_points = 10` giúp giảm số hộp cần xóa từ 27 xuống 15 (bớt 12 hộp thừa, giảm 3.6 điểm) mà không làm tăng thêm hộp bị sót trên 3 frame này (hộp thêm giữ 7, hộp sửa giữ 5). Nhờ đó chi phí sửa giảm 20% (từ 17.6 xuống 14.0). Dù vậy, mô hình vẫn để lại 15 hộp thừa và 7 hộp sót cần người can thiệp thủ công.
 
 ## 4. Tập B
 
@@ -39,7 +39,7 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_228/frames_B.txt --config d14
 |---:|---:|---:|---:|
 | 178 | 13 | 12 | 72.4 |
 
-- Loại box tốn công sửa nhất ở tập B: Box thừa cần xóa (178 box, chiếm 53.4 điểm trên tổng 72.4 điểm chi phí, tương đương ~73.7%). Dù mỗi thao tác xóa chỉ bị tính 0.3 điểm phạt nhưng số lượng box thừa dự đoán vẫn rất nhiều (chủ yếu là box nhiễu ở lề đường, cây cối hoặc các xe buýt/xe tải bị model chia tách thành nhiều box nhỏ), khiến người gán nhãn mất nhiều thời gian để rà soát và bấm xóa. Ngoài ra, việc thêm 13 box bị bỏ sót (tốn 13.0 điểm) cũng đòi hỏi nhiều công sức vẽ mới và căn chỉnh kỹ lưỡng trên 3 mặt cắt Top/Side/Front.
+- Loại box tốn công sửa nhất ở tập B: Box thừa cần xóa. Dù mỗi thao tác xóa chỉ bị tính 0.3 điểm phạt, nhưng số lượng box thừa lên tới 178 box, đóng góp 53.4 điểm trên tổng 72.4 điểm chi phí (chiếm ~73.8%). Các box thừa này chủ yếu do mô hình dự đoán nhầm ở vỉa hè, hàng cây và phân rã các xe kích thước lớn thành nhiều box nhỏ. Trong khi đó, việc thêm mới 13 box bị sót chiếm 13.0 điểm (mỗi box phạt 1.0 điểm) đòi hỏi nhiều thao tác vẽ từ đầu trên 3 mặt cắt, và 12 box cần sửa kích thước/hướng chiếm 6.0 điểm.
 
 ## 5. Giới hạn
 
