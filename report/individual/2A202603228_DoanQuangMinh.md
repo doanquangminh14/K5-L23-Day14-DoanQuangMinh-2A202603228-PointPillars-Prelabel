@@ -15,18 +15,21 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
 | Gốc | 27 | 7 | 5 | 17.6 |
-| `best_config.json` | | | | |
+| `best_config.json` | 15 | 7 | 5 | 14.0 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tham số đã đổi trong `best_config.json`: `score_thr`: 0.1 -> 0.3; `min_points`: 0 -> 10
+- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra):
+  - s01f01: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 8.7 (tốt nhất có thể 8.7)
+  - s04f15: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 3.0 (tốt nhất có thể 3.0)
+  - s05f26: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 2.3 (tốt nhất có thể 2.3)
+- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: Cấu hình rất ổn định. Trên cả 3 lượt leave-one-out, khi chọn cấu hình tốt nhất từ 2 frame thì trên frame kiểm tra còn lại nó luôn đạt điểm tối ưu tuyệt đối (trùng khớp với kết quả oracle tốt nhất có thể). Do đó cấu hình này tổng quát hóa rất tốt trên tập A và tôi tự tin chọn nó.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_228/compare/<frame>.jpg)
+![so sánh](../../d14_228/compare/s05f26.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+- `scripts/pp_compare.py` báo giảm 20% công sửa trên tập A (từ 17.6 xuống 14.0).
+- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: Dự đoán ở mục 1 là hoàn toàn chính xác. Việc tăng `score_thr` từ 0.1 lên 0.3 kết hợp với `min_points = 10` đã loại bỏ được 12 hộp thừa (số hộp cần xóa giảm từ 27 xuống 15, tiết kiệm 12 × 0.3 = 3.6 điểm). Đồng thời, việc lọc chặt hơn không hề làm mất thêm vật thể thật nào (số hộp thêm vẫn giữ nguyên ở mức 7, số hộp sửa giữ nguyên ở mức 5), giúp tổng chi phí sửa chữa giảm trọn vẹn 20%.
 
 ## 4. Tập B
 
@@ -34,10 +37,12 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_228/frames_B.txt --config d14
 
 | Xóa | Thêm | Sửa | Chi phí |
 |---:|---:|---:|---:|
-| | | | |
+| 178 | 13 | 12 | 72.4 |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+- Loại box tốn công sửa nhất ở tập B: Box thừa cần xóa (178 box, chiếm 53.4 điểm trên tổng 72.4 điểm chi phí, tương đương ~73.7%). Dù mỗi thao tác xóa chỉ bị tính 0.3 điểm phạt nhưng số lượng box thừa dự đoán vẫn rất nhiều (chủ yếu là box nhiễu ở lề đường, cây cối hoặc các xe buýt/xe tải bị model chia tách thành nhiều box nhỏ), khiến người gán nhãn mất nhiều thời gian để rà soát và bấm xóa. Ngoài ra, việc thêm 13 box bị bỏ sót (tốn 13.0 điểm) cũng đòi hỏi nhiều công sức vẽ mới và căn chỉnh kỹ lưỡng trên 3 mặt cắt Top/Side/Front.
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- **Kích thước tập tinh chỉnh quá nhỏ (chỉ 3 frame tune):** Việc tìm kiếm tham số tối ưu chỉ dựa trên 3 frame của tập A tiềm ẩn nguy cơ overfit vào mật độ và ngữ cảnh giao thông của 3 frame đó, có thể không phản ánh bao quát hết các điều kiện đa dạng của 12 frame tập B.
+- **Khoảng cách miền dữ liệu (Domain Gap) giữa KITTI và VF LiDAR:** Mô hình PointPillars được huấn luyện trên tập KITTI (chỉ nhìn 90° phía trước, chỉ có 3 lớp Car, Cyclist, Pedestrian). Khi áp dụng lên dữ liệu LiDAR 360° của VF, mô hình bỏ sót nhiều người đi bộ/người đi xe đạp ở khoảng cách xa và hoàn toàn không nhận biết được các lớp phương tiện lớn như xe buýt (`Bus`) hay xe tải (`Truck`), dẫn tới việc gán nhầm thành nhiều hộp Car nhỏ hoặc bỏ sót hoàn toàn.
+- **Công thức chi phí sửa chỉ mang tính ước lượng tương đối:** Chi phí tính theo `0.3·xóa + 1.0·thêm + 0.5·sửa` là mô hình hóa bằng quy ước số lượng thao tác, chưa phản ánh đúng 100% thời gian thực tế mà người gán nhãn phải bỏ ra trên CVAT (chẳng hạn thao tác xoay yaw ở góc nghiêng, căn chỉnh chiều dài/rộng trên các mặt cắt Top/Side/Front thường tốn thời gian hơn nhiều so với việc chỉ đổi nhãn).
